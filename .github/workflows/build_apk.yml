@@ -52,7 +52,7 @@ jobs:
       - name: Build APK with full diagnostics
         run: |
           set -o pipefail
-          flutter build apk --release --stacktrace 2>&1 | tee build_diagnostics.log
+          flutter build apk --release 2>&1 | tee build_diagnostics.log
 
       - name: Upload APK
         if: success()
