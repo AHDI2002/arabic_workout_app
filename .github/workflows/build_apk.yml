@@ -22,19 +22,48 @@ jobs:
           channel: 'stable'
 
       - name: Create Android project structure if missing
-        run: flutter create --org com.myworkout .
-      - name: Set Android SDK 35
-        run: sed -i 's/compileSdk .*/compileSdk 35/; s/targetSdk .*/targetSdk 35/' android/app/build.gradle
-        
+        run: flutter create --platforms=android --org com.myworkout .
+
+      - name: Ensure Android SDK 35 in Gradle files
+        run: |
+          python3 - <<'EOF'
+          from pathlib import Path
+          import re
+
+          for p in Path("android").rglob("build.gradle*"):
+              text = p.read_text(encoding="utf-8")
+              text = re.sub(r"compileSdk(Version)?\s*=?\s*flutter\.compileSdkVersion", lambda m: m.group(0).replace("flutter.compileSdkVersion", "35"), text)
+              text = re.sub(r"targetSdk(Version)?\s*=?\s*flutter\.targetSdkVersion", lambda m: m.group(0).replace("flutter.targetSdkVersion", "35"), text)
+              p.write_text(text, encoding="utf-8")
+          EOF
+
+      - name: Diagnose environment and Gradle files
+        run: |
+          echo "=== Flutter Doctor ==="
+          flutter doctor -v || true
+          echo "=== Android SDK platforms ==="
+          ls -la "$ANDROID_HOME/platforms" 2>/dev/null || true
+          echo "=== Gradle files ==="
+          grep -rnE "compileSdk|targetSdk|minSdk|agp|kotlin|com\.android\.application" android/ || true
+
       - name: Install dependencies
         run: flutter pub get
 
-      - name: Build APK
-        run: flutter build apk --release
+      - name: Build APK with full diagnostics
+        run: |
+          set -o pipefail
+          flutter build apk --release --stacktrace 2>&1 | tee build_diagnostics.log
 
       - name: Upload APK
+        if: success()
         uses: actions/upload-artifact@v4
         with:
           name: arabic-workout-app
           path: build/app/outputs/flutter-apk/app-release.apk
 
+      - name: Upload diagnostics log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-diagnostics-log
+          path: build_diagnostics.log
