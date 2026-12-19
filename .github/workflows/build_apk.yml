@@ -23,7 +23,9 @@ jobs:
 
       - name: Create Android project structure if missing
         run: flutter create --org com.myworkout .
-
+      - name: Set Android SDK 35
+        run: sed -i 's/compileSdk .*/compileSdk 35/; s/targetSdk .*/targetSdk 35/' android/app/build.gradle
+        
       - name: Install dependencies
         run: flutter pub get
 
@@ -35,4 +37,4 @@ jobs:
         with:
           name: arabic-workout-app
           path: build/app/outputs/flutter-apk/app-release.apk
-          
+
