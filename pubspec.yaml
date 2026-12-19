@@ -19,8 +19,7 @@ dependencies:
   wakelock_plus: ^1.2.5
 
 flutter:
-  uses-material-design: true
-  
-  dependency_overrides:
+  uses-material-design: true 
+dependency_overrides:
   package_info_plus: 8.3.1
   
