@@ -21,35 +21,42 @@ jobs:
           flutter-version: '3.24.0'
           channel: 'stable'
 
-      - name: Create Android project structure if missing
+      - name: Ensure Android files exist
         run: flutter create --platforms=android --org com.myworkout .
-
-      - name: Normalize Gradle SDK & AGP compatibility
-        run: |
-          python3 - <<'EOF'
-          from pathlib import Path
-          import re
-
-          # Ensure local.properties / gradle.properties have compileSdk 35 & targetSdk 35
-          grad_props = Path("android/gradle.properties")
-          if grad_props.exists():
-              content = grad_props.read_text(encoding="utf-8")
-              if "org.gradle.jvmargs" not in content:
-                  content += "\norg.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g\n"
-              grad_props.write_text(content, encoding="utf-8")
-
-          # Fix subprojects missing compileSdkVersion in build.gradle / build.gradle.kts
-          for p in Path("android").rglob("build.gradle*"):
-              text = p.read_text(encoding="utf-8")
-              text = re.sub(r"compileSdkVersion\s+flutter\.compileSdkVersion", "compileSdkVersion 35", text)
-              text = re.sub(r"compileSdk\s*=\s*flutter\.compileSdkVersion", "compileSdk = 35", text)
-              text = re.sub(r"targetSdkVersion\s+flutter\.targetSdkVersion", "targetSdkVersion 35", text)
-              text = re.sub(r"targetSdk\s*=\s*flutter\.targetSdkVersion", "targetSdk = 35", text)
-              p.write_text(text, encoding="utf-8")
-          EOF
 
       - name: Install dependencies
         run: flutter pub get
+
+      - name: Patch pub-cache plugins & app Gradle SDK
+        run: |
+          python3 - <<'EOF'
+          from pathlib import Path
+          import os, re
+
+          roots = [Path("android")]
+          pub_cache = os.environ.get("PUB_CACHE") or str(Path.home() / ".pub-cache")
+          cache_path = Path(pub_cache)
+          if cache_path.exists():
+              roots.append(cache_path)
+
+          for root in roots:
+              for p in root.rglob("build.gradle"):
+                  try:
+                      text = p.read_text(encoding="utf-8")
+                  except Exception:
+                      continue
+                  original = text
+                  text = re.sub(r"compileSdkVersion\s+flutter\.compileSdkVersion", "compileSdkVersion 35", text)
+                  text = re.sub(r"compileSdk\s*=\s*flutter\.compileSdkVersion", "compileSdk = 35", text)
+                  text = re.sub(r"targetSdkVersion\s+flutter\.targetSdkVersion", "targetSdkVersion 35", text)
+                  text = re.sub(r"targetSdk\s*=\s*flutter\.targetSdkVersion", "targetSdk = 35", text)
+                  text = re.sub(r"minSdkVersion\s+flutter\.minSdkVersion", "minSdkVersion 21", text)
+                  if "package_info_plus" in str(p) and "compileSdkVersion" not in text and "android {" in text:
+                      text = text.replace("android {", "android {\n    compileSdkVersion 35", 1)
+                  if text != original:
+                      p.write_text(text, encoding="utf-8")
+                      print("Patched:", p)
+          EOF
 
       - name: Build APK with full diagnostics
         run: |
@@ -69,3 +76,4 @@ jobs:
         with:
           name: build-diagnostics-log
           path: build_diagnostics.log
+          
