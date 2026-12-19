@@ -20,6 +20,7 @@ dependencies:
 
 flutter:
   uses-material-design: true
-dependency_overrides:
+  
+  dependency_overrides:
   package_info_plus: 8.3.1
   
